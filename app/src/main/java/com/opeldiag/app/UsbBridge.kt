@@ -13,10 +13,14 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.core.content.FileProvider
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
@@ -28,6 +32,9 @@ class UsbBridge(private val activity: Activity) {
 
     private val ctx: Context = activity
     private val usbManager = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
+    var webView: WebView? = null
+    private val prefs = ctx.getSharedPreferences("opeldiag", Context.MODE_PRIVATE)
+    private val RELEASES = "https://api.github.com/repos/danielopower/opel-diag/releases/latest"
     private val rx = ConcurrentLinkedQueue<Byte>()
     private var port: UsbSerialPort? = null
     private var reader: Thread? = null
@@ -153,5 +160,79 @@ class UsbBridge(private val activity: Activity) {
             }
         } catch (e: Exception) { return "error: " + e.message }
         return name
+    }
+
+    // ---------- auto-update ----------
+    @JavascriptInterface
+    fun currentVersion(): String = try {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
+    } catch (e: Exception) { "" }
+
+    @JavascriptInterface
+    fun getAutoUpdate(): Boolean = prefs.getBoolean("autoUpdate", false)
+
+    @JavascriptInterface
+    fun setAutoUpdate(on: Boolean) { prefs.edit().putBoolean("autoUpdate", on).apply() }
+
+    /** Check GitHub for a newer release on a background thread, then call window.onUpdateResult(...). */
+    @JavascriptInterface
+    fun checkUpdateAsync() {
+        Thread {
+            val out = doCheck()
+            val wv = webView
+            wv?.post { wv.evaluateJavascript("window.onUpdateResult && window.onUpdateResult($out)", null) }
+        }.also { it.isDaemon = true; it.start() }
+    }
+
+    private fun doCheck(): String {
+        val json = JSONObject()
+        try {
+            val c = URL(RELEASES).openConnection() as HttpURLConnection
+            c.connectTimeout = 7000; c.readTimeout = 7000
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("User-Agent", "OpelDiag")
+            val rel = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val tag = rel.optString("tag_name", "").removePrefix("v").removePrefix("V")
+            var apk = ""
+            val assets = rel.optJSONArray("assets")
+            if (assets != null) for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                if (a.optString("name").endsWith(".apk")) apk = a.optString("browser_download_url")
+            }
+            val cur = currentVersion()
+            json.put("latest", tag); json.put("current", cur); json.put("url", apk)
+            json.put("available", apk.isNotEmpty() && isNewer(tag, cur))
+        } catch (e: Exception) { json.put("available", false); json.put("error", e.message) }
+        return json.toString()
+    }
+
+    private fun isNewer(a: String, b: String): Boolean {
+        val pa = a.split("."); val pb = b.split(".")
+        for (i in 0 until maxOf(pa.size, pb.size)) {
+            val x = pa.getOrElse(i) { "0" }.toIntOrNull() ?: 0
+            val y = pb.getOrElse(i) { "0" }.toIntOrNull() ?: 0
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    /** Download the APK and launch the system installer. */
+    @JavascriptInterface
+    fun downloadAndInstall(url: String): String {
+        try {
+            val f = File(ctx.getExternalFilesDir(null), "update.apk")
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 10000; c.readTimeout = 60000
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("User-Agent", "OpelDiag")
+            c.inputStream.use { ins -> f.outputStream().use { out -> ins.copyTo(out) } }
+            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
+            val i = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.runOnUiThread { activity.startActivity(i) }
+            return "ok"
+        } catch (e: Exception) { return "error: " + (e.message ?: "download failed") }
     }
 }

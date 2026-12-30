@@ -11,6 +11,7 @@
   --line:#28333f;--line2:#334152;--txt:#eaf1f8;--dim:#8fa3b6;--faint:#5f7286;
   --cyan:#35d6e8;--cyan2:#1b9fb0;--amber:#ffb627;--green:#3fd77a;--red:#ff5a5a;--violet:#9b8cff;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--shadow:0 8px 30px rgba(0,0,0,.45);
+  --topbar:#0e1319;--navbg:rgba(14,19,25,.96);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);overscroll-behavior:none;
@@ -21,7 +22,7 @@ body{display:flex;flex-direction:column;height:100dvh}
 
 /* top bar */
 .topbar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;
-  background:linear-gradient(180deg,#121921,#0d1218);border-bottom:1px solid var(--line);z-index:5}
+  background:var(--topbar);border-bottom:1px solid var(--line);z-index:5}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px}
 .brand .logo{width:26px;height:26px;border-radius:7px;background:radial-gradient(circle at 30% 30%,var(--cyan),var(--cyan2));
   display:grid;place-items:center;color:#042;font-weight:900}
@@ -107,7 +108,7 @@ h2.title{font-size:13px;letter-spacing:1.1px;text-transform:uppercase;color:var(
 .banner.sim{background:#1c1726;border-color:#3a2b55;color:#d9ccff}
 
 /* bottom nav */
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(14,19,25,.96);backdrop-filter:blur(8px);
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--navbg);backdrop-filter:blur(8px);
   border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:6}
 nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;color:var(--faint);font-size:10.5px;font-weight:600}
 nav a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9} nav a.active{color:var(--cyan)}
@@ -116,15 +117,25 @@ nav a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9}
 .toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--raised);border:1px solid var(--line2);
   color:var(--txt);padding:10px 16px;border-radius:12px;box-shadow:var(--shadow);opacity:0;transition:.25s;pointer-events:none;z-index:20;font-size:14px;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.updbar{display:flex;align-items:center;gap:8px;background:#1a2230;border:1px solid #2a4a66;color:#bfe4ff;padding:10px 12px;border-radius:12px;margin-bottom:12px;font-size:13.5px}
+
+html[data-theme="black"]{--bg:#000;--bg2:#070707;--panel:#0d0d0d;--panel2:#151515;--raised:#1e1e1e;--line:#262626;--line2:#343434;--txt:#f2f2f2;--dim:#9aa0a6;--faint:#6b7177;--topbar:#050505;--navbg:rgba(5,5,5,.96)}
+html[data-theme="light"]{--bg:#eef1f5;--bg2:#ffffff;--panel:#ffffff;--panel2:#f1f5f9;--raised:#e6edf4;--line:#dbe3ec;--line2:#c4d0dc;--txt:#0c131b;--dim:#566472;--faint:#8695a3;--cyan2:#0e7d8c;--topbar:#ffffff;--navbg:rgba(255,255,255,.96);--shadow:0 6px 24px rgba(20,40,60,.12)}
+.seg{display:flex;gap:8px}.seg .btn{width:auto;flex:1}.seg .btn.on{background:linear-gradient(180deg,#1d7f8c,#155f69);border-color:#2aa7b8;color:#eafcff}
 </style>
 </head>
 <body>
   <div class="topbar">
-    <div class="brand"><span class="logo">O</span><div>Opel Diag<small>Astra J · A17DTF · v1.1</small></div></div>
+    <div class="brand"><span class="logo">O</span><div>Opel Diag<small>Astra J · A17DTF · v1.2</small></div></div>
     <span id="led" class="led"><span class="dot"></span><span id="ledtxt">Not connected</span></span>
   </div>
 
   <main>
+    <div id="updateBar" class="updbar hidden">
+      <span id="updateMsg" style="flex:1">Update available</span>
+      <button id="updBtn" class="btn sm" style="width:auto">Update</button>
+      <button id="updDismiss" class="btn sm ghost" style="width:auto">✕</button>
+    </div>
     <!-- CONNECT -->
     <section id="page-connect" class="page active connect">
       <div class="card">
@@ -202,6 +213,16 @@ nav a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9}
           <label class="switch"><input type="checkbox" id="setClear" checked><i></i></label></div>
         <div class="field"><div class="lab"><b>Keep screen awake</b><span>Stops the screen sleeping while connected.</span></div>
           <label class="switch"><input type="checkbox" id="setWake" checked><i></i></label></div>
+          <div class="field"><div class="lab"><b>Update automatically</b><span>Install new versions from GitHub when the app opens.</span></div>
+            <label class="switch"><input type="checkbox" id="setAuto"><i></i></label></div>
+          <div class="field" style="flex-direction:column;align-items:stretch;gap:10px">
+            <div class="lab"><b>App colour</b><span>Pick the look. Saved on this device.</span></div>
+            <div class="seg" id="themeSel">
+              <button class="btn sm" data-theme="dark">Blue-black</button>
+              <button class="btn sm" data-theme="black">Full black</button>
+              <button class="btn sm" data-theme="light">White</button>
+            </div>
+          </div>
       </div>
       <div class="hint">Open in <b>Chrome</b> and use the ⋮ menu → <b>Add to Home screen</b> to install it like an app.
       Read-only except the guarded Clear button — it never writes firmware, never codes modules, so it cannot brick the interface.</div>

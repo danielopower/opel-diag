@@ -237,5 +237,35 @@ $("btnClear").onclick=async()=>{ if(!DEV){toast("Connect first");return;} if(!$(
 $("btnCopyLog").onclick=async()=>{ try{ await navigator.clipboard.writeText($("log").textContent); toast("Log copied"); }catch(e){ toast("Copy failed"); } };
 $("setWake")&&($("setWake").onchange=()=>{ try{ AndroidUSB.keepAwake&&AndroidUSB.keepAwake($("setWake").checked); }catch(e){} });
 
+/* ---------- theme ---------- */
+function applyTheme(t){
+  if(t==="dark") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme",t);
+  try{ localStorage.setItem("theme",t); }catch(e){}
+  $$("#themeSel .btn").forEach(b=>b.classList.toggle("on", b.dataset.theme===t));
+}
+(function initTheme(){
+  let t="dark"; try{ t=localStorage.getItem("theme")||"dark"; }catch(e){}
+  applyTheme(t);
+  $$("#themeSel .btn").forEach(b=>b.onclick=()=>applyTheme(b.dataset.theme));
+})();
+
+/* ---------- auto-update ---------- */
+let UPD=null;
+window.onUpdateResult=(r)=>{
+  if(!r||!r.available) return; UPD=r;
+  if(hasBridge() && AndroidUSB.getAutoUpdate()){ toast("Updating to v"+r.latest+"…"); setTimeout(doUpdate,400); }
+  else showUpdateBar(r);
+};
+function showUpdateBar(r){ $("updateMsg").textContent="Opel Diag v"+r.latest+" available"; $("updateBar").classList.remove("hidden"); }
+function doUpdate(){ if(!UPD)return; toast("Downloading update…"); try{ const s=AndroidUSB.downloadAndInstall(UPD.url); if(s&&s.indexOf("error")===0) toast(s); else $("updateBar").classList.add("hidden"); }catch(e){ toast("Update failed: "+e.message); } }
+$("updBtn")&&($("updBtn").onclick=doUpdate);
+$("updDismiss")&&($("updDismiss").onclick=()=>$("updateBar").classList.add("hidden"));
+if(hasBridge()){
+  try{ $("setAuto").checked=AndroidUSB.getAutoUpdate(); }catch(e){}
+  $("setAuto")&&($("setAuto").onchange=()=>{ try{ AndroidUSB.setAutoUpdate($("setAuto").checked); }catch(e){} });
+  setTimeout(()=>{ try{ AndroidUSB.checkUpdateAsync(); }catch(e){} }, 1500);
+}
+
 if(!hasBridge()) log("Note: USB only works in the installed app. Use Demo in a browser.");
 else log("Ready. Plug in the interface and tap Test & connect.");

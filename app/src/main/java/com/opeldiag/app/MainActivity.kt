@@ -22,6 +22,7 @@ class MainActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(true)
 
         bridge = UsbBridge(this)
+        bridge.webView = web
         web.addJavascriptInterface(bridge, "AndroidUSB")
         web.loadUrl("file:///android_asset/index.html")
     }
