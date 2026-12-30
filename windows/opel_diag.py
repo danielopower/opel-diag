@@ -26,7 +26,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_NAME = "Opel Diag"
-VERSION = "1.4"
+VERSION = "1.5"
 if getattr(sys, "frozen", False):
     BASE = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
 else:

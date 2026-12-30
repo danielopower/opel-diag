@@ -20,15 +20,15 @@ jobs:
         run: pyinstaller --onefile --noconsole --name OpelDiag --icon windows/app_icon.ico --add-data "windows/web;web" windows/opel_diag.py
       - name: Name the EXE with its version
         shell: bash
-        run: cp dist/OpelDiag.exe OpelDiag-v1.4.exe
+        run: cp dist/OpelDiag.exe OpelDiag-v1.5.exe
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OpelDiag-v1.4-exe
-          path: OpelDiag-v1.4.exe
-      - name: Publish v1.4 release
+          name: OpelDiag-v1.5-exe
+          path: OpelDiag-v1.5.exe
+      - name: Publish v1.5 release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4
-          name: Opel Diag v1.4
-          files: OpelDiag-v1.4.exe
+          tag_name: v1.5
+          name: Opel Diag v1.5
+          files: OpelDiag-v1.5.exe

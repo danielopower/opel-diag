@@ -105,14 +105,19 @@ class OpCom{
       if(p[0]===0x7F) throw new Error("rejected "+hex(payload)); this.keepCan(p); } }
   keepCan(p){ if(p[0]===0x91&&p.length>=6&&u(p,1,4)===REP_ID){ const dlc=Math.min(p[5],8); this.can.push(p.slice(6,6+dlc)); } }
   async nextCan(dl){ while(this.can.length===0){ const p=await this.nextPacket(dl); if(p===null) return null; this.keepCan(p); } return this.can.shift(); }
-  async must(h){ for(let i=0;i<5;i++){ this.rx.length=0; const r=await this.cmd(bytesFromHex(h),900); if(r!==null) return; await sleep(90); } throw new Error("no answer to "+h); }
+  async must(h){ const b=bytesFromHex(h); for(let i=0;i<4;i++){ if(await this.cmd(b,1000)!==null) return; await sleep(70); } throw new Error("no answer to "+h); }
+  async soft(h){ try{ await this.cmd(bytesFromHex(h),1000); }catch(e){} }  // tolerate a lost ack
   async identify(){ for(let i=0;i<3;i++){ try{
       const id=await this.cmd([0xAB],1000), fw=await this.cmd([0xAA],1000);
       if(id&&fw&&fw.length>=3) return {name:String.fromCharCode(...id.slice(1)).replace(/[^\x20-\x7e]/g,"").trim(), ver:fw[1].toString(16)+"."+fw[2].toString(16).padStart(2,"0")};
     }catch(e){ log("identify retry: "+e.message); } } return null; }
-  async openBus(){ this.can=[]; this.rx.length=0; await sleep(250);   // settle + flush after identify
-    for(const c of ["ac01","74","730100fb","730230ec","7303","8e02","8402","2022","2023","8e01","8102","8202"]) await this.must(c);
-    for(let s=1;s<=8;s++){ const id=s<=2?0x7FF:REP_ID; await this.must(hex([0x83,s,id&255,(id>>8)&255,(id>>16)&255,(id>>24)&255])); } await this.must("8201"); }
+  async openBus(){ this.can=[]; this.rx.length=0; await sleep(300);   // settle after identify
+    // interface config + HS-CAN select must succeed
+    for(const c of ["ac01","74","730100fb","730230ec","7303","8e02","8402","2022","2023","8e01","8102"]) await this.must(c);
+    // config mode, filters, enable receive: tolerate a lost ack — the bus can still come up
+    await this.soft("8202");
+    for(let s=1;s<=8;s++){ const id=s<=2?0x7FF:REP_ID; await this.soft(hex([0x83,s,id&255,(id>>8)&255,(id>>16)&255,(id>>24)&255])); }
+    await this.soft("8201"); }
   async frame(data){ const d=data.slice(0,8); while(d.length<8)d.push(0); await this.cmd([0x90,REQ_ID&255,(REQ_ID>>8)&255,0,0,8,...d],700); }
   async request(req,allowWrite=false){ const svc=req[0];
     if(WRITE_SERVICES.has(svc)){ if(!allowWrite) throw new Error("write blocked"); } else if(!READ_SERVICES.has(svc)) throw new Error("service blocked");
@@ -373,7 +378,7 @@ $("btnTrip")&&($("btnTrip").onclick=()=>{ trip.on=!trip.on; if(trip.on) trip.las
 $("btnTripReset")&&($("btnTripReset").onclick=()=>{ trip={on:false,dist:0,fuel:0,maxSpeed:0,dur:0,last:0}; updateTripUI(); refreshDynamic(); });
 
 buildDashSel();
-try{ $("verLabel").textContent = (hasBridge()&&AndroidUSB.currentVersion)? (AndroidUSB.currentVersion()||"1.4") : "1.4"; }catch(e){}
+try{ $("verLabel").textContent = (hasBridge()&&AndroidUSB.currentVersion)? (AndroidUSB.currentVersion()||"1.5") : "1.5"; }catch(e){}
 
 /* ---------- v1.4: live data list ---------- */
 let dataSort="group", dataSupp=false, dataQuery="";
