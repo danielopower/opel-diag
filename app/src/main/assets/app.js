@@ -7,6 +7,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const hex=b=>[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
 const u=(b,i=0,n=b.length-i)=>{let v=0;for(let k=0;k<n;k++)v=v*256+b[i+k];return v;};
 const bytesFromHex=h=>{const o=[];h=h.replace(/\s/g,"");for(let i=0;i<h.length;i+=2)o.push(parseInt(h.substr(i,2),16));return o;};
+const fmt=x=>(typeof x==="number")?(Math.abs(x)>=100?Math.round(x):Math.round(x*10)/10):x;
 function log(m){const el=$("log");if(el){el.textContent+=`[${new Date().toLocaleTimeString()}] ${m}\n`;el.scrollTop=el.scrollHeight;}}
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2600);}
 function setLed(cls,txt){const l=$("led");l.className="led"+(cls?" "+cls:"");$("ledtxt").textContent=txt;}
@@ -17,25 +18,51 @@ function verdict(k,t){const v=$("verdict");v.className="verdict"+(k?" "+k:"");v.
 const REQ_ID=0x7E0,REP_ID=0x7E8,BYTE_GAP=2;
 const ADAPTER_CMDS=new Set([0xAB,0xAA,0xAC,0x74,0x73,0x8E,0x84,0x20,0x81,0x82,0x83,0x90]);
 const READ_SERVICES=new Set([0x01,0x03,0x09,0x22]), WRITE_SERVICES=new Set([0x04,0x14]);
+// key, label, request, fn(dataBytes), unit, category, confirmed
 const PARAMS=[
- ["rpm","Engine speed","010C",d=>u(d,0,2)/4,"rpm","fast",1],
- ["speed","Vehicle speed","010D",d=>d[0],"km/h","fast",1],
- ["load","Engine load","0104",d=>d[0]*100/255,"%","fast",1],
- ["coolant","Coolant temp","0105",d=>d[0]-40,"°C","fast",1],
- ["intake","Intake air temp","010F",d=>d[0]-40,"°C","fast",1],
- ["map","Manifold pressure","010B",d=>d[0],"kPa","fast",1],
- ["throttle","Throttle","0111",d=>d[0]*100/255,"%","fast",1],
- ["volt","Module voltage","0142",d=>u(d,0,2)/1000,"V","fast",1],
- ["maf","Air flow","0110",d=>u(d,0,2)/100,"g/s","fast",0],
- ["railp","Fuel rail pressure","0123",d=>u(d,0,2)*10,"kPa","fast",0],
- ["dpf","DPF soot load","223275",d=>d[0],"%","dpf",0],
- ["dpf_alt","DPF soot (alt)","22336A",d=>d[0]*100/255,"%","dpf",0],
- ["regen","Regeneration state","223274",d=>d[0],"","dpf",0],
- ["regenkm","Distance since regen","223277",d=>u(d),"km","dpf",0],
- ["dpfkm","Distance since DPF change","223276",d=>u(d),"km","dpf",0],
- ["dpfp","DPF diff. pressure","223273",d=>d[0],"kPa","dpf",0],
- ["egt1","Exhaust temp (pre-DPF)","223425",d=>u(d,0,2)/10-40,"°C","dpf",0],
+ // Engine
+ ["rpm","Engine speed","010C",d=>u(d,0,2)/4,"rpm","Engine",1],
+ ["speed","Vehicle speed","010D",d=>d[0],"km/h","Engine",1],
+ ["load","Engine load","0104",d=>d[0]*100/255,"%","Engine",1],
+ ["absload","Absolute load","0143",d=>u(d,0,2)*100/255,"%","Engine",0],
+ ["coolant","Coolant temp","0105",d=>d[0]-40,"°C","Engine",1],
+ ["oil","Oil temp","015C",d=>d[0]-40,"°C","Engine",0],
+ ["runtime","Run time","011F",d=>u(d,0,2),"s","Engine",0],
+ ["distclr","Distance since codes cleared","0131",d=>u(d,0,2),"km","Engine",0],
+ // Fuel
+ ["railp","Fuel rail pressure","0123",d=>u(d,0,2)*10,"kPa","Fuel",0],
+ ["railprel","Rail pressure (rel)","0122",d=>u(d,0,2)*0.079,"kPa","Fuel",0],
+ ["fuelrate","Fuel rate","015E",d=>u(d,0,2)/20,"L/h","Fuel",0],
+ ["fuellevel","Fuel level","012F",d=>d[0]*100/255,"%","Fuel",0],
+ // Air & turbo
+ ["maf","Air flow (MAF)","0110",d=>u(d,0,2)/100,"g/s","Air & turbo",0],
+ ["map","Manifold pressure","010B",d=>d[0],"kPa","Air & turbo",1],
+ ["baro","Barometric pressure","0133",d=>d[0],"kPa","Air & turbo",0],
+ ["intake","Intake air temp","010F",d=>d[0]-40,"°C","Air & turbo",1],
+ ["ambient","Ambient air temp","0146",d=>d[0]-40,"°C","Air & turbo",0],
+ ["cmdthr","Commanded throttle","014C",d=>d[0]*100/255,"%","Air & turbo",0],
+ // EGR
+ ["egrcmd","Commanded EGR","012C",d=>d[0]*100/255,"%","EGR",0],
+ ["egrerr","EGR error","012D",d=>(d[0]-128)*100/128,"%","EGR",0],
+ // DPF & exhaust
+ ["dpf","DPF soot load","223275",d=>d[0],"%","DPF & exhaust",0],
+ ["dpf_alt","DPF soot (alt code)","22336A",d=>d[0]*100/255,"%","DPF & exhaust",0],
+ ["regen","Regeneration state","223274",d=>d[0],"","DPF & exhaust",0],
+ ["regenkm","Distance since regen","223277",d=>u(d),"km","DPF & exhaust",0],
+ ["dpfkm","Distance since DPF change","223276",d=>u(d),"km","DPF & exhaust",0],
+ ["dpfp","DPF differential pressure","223273",d=>d[0],"kPa","DPF & exhaust",0],
+ ["dpftemp","DPF temperature","017C",d=>u(d,0,2)/10-40,"°C","DPF & exhaust",0],
+ ["egt1","Exhaust temp (pre-DPF)","223425",d=>u(d,0,2)/10-40,"°C","DPF & exhaust",0],
+ // Electrical
+ ["volt","Module voltage","0142",d=>u(d,0,2)/1000,"V","Electrical",1],
+ // Pedals & switches
+ ["throttle","Throttle position","0111",d=>d[0]*100/255,"%","Pedals",1],
+ ["pedal","Accelerator pedal D","0149",d=>d[0]*100/255,"%","Pedals",0],
+ ["pedalE","Accelerator pedal E","014A",d=>d[0]*100/255,"%","Pedals",0],
+ // Lambda
+ ["lambda","Commanded equiv ratio","0144",d=>u(d,0,2)*2/65536,"","Lambda",0],
 ];
+const CATEGORIES=["Engine","Fuel","Air & turbo","EGR","DPF & exhaust","Electrical","Pedals","Lambda"];
 const P=Object.fromEntries(PARAMS.map(p=>[p[0],p]));
 const RANGES={coolant:[70,105,"Coolant outside the normal 70–105 °C band"],
   volt:[12.2,15,"Charging voltage looks off (≈12.4 V off, ≈14 V running)"],
@@ -168,7 +195,7 @@ async function startPoll(){ if(polling)return; polling=true; pollLoop(); }
 async function pollLoop(){ while(polling&&DEV){
   const keys=PARAMS.filter(p=>supported[p[0]]!==false).map(p=>p[0]);
   for(const k of keys){ if(!polling)break;
-    try{ const{value}=await DEV.readParam(k); if(value!=null){ latest[k]={value:Math.round(value*10)/10,unit:P[k][4]}; updateTile(k); updateGauge(k,value); if(k==="dpf")updateRing(value,latest.regen?latest.regen.value:null);} }catch(e){} }
+    try{ const{value}=await DEV.readParam(k); if(value!=null){ latest[k]={value:Math.round(value*10)/10,unit:P[k][4]}; updateTile(k); updateGauge(k,value); updateDataVal(k,value); if(k==="dpf")updateRing(value,latest.regen?latest.regen.value:null);} }catch(e){} }
   tripTick();
   if(recording){ const row={t:(Date.now()-recStart)/1000}; for(const k of recKeys)if(latest[k])row[k]=latest[k].value; hist.push(row); if(hist.length>5000)hist.shift(); drawChart();
     const s=Math.floor(row.t); $("recTime").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`; }
@@ -287,6 +314,8 @@ const I18N={
   moreTitle:"Beállítások",sClear:"Hibakódok törlésének engedélyezése",sClearSub:"Az egyetlen dolog, ami ír az autóba. Mindig rákérdez.",sWake:"Képernyő ébren tartása",sWakeSub:"Megakadályozza a képernyő elalvását csatlakozáskor.",sAuto:"Automatikus frissítés",sAutoSub:"Új verziók telepítése a GitHubról indításkor.",sLang:"Nyelv",sLangSub:"Alkalmazás nyelve.",sColour:"Alkalmazás színe",sColourSub:"Válassz kinézetet. Elmentve ezen az eszközön.",themeBlueBlack:"Kékes-fekete",themeBlack:"Teljes fekete",themeWhite:"Fehér",sDash:"Egyéni műszerfal",sDashSub:"Válaszd ki, mely csempék jelenjenek meg.",moreHint:"Csak olvasás, kivéve a védett Törlés gombot — soha nem ír firmware-t és nem kódol modulokat, így nem teheti tönkre az interfészt.",
   recStart:"● Indítás",recStop:"■ Leállítás",recording:"Rögzítés…",savedAnalysed:"Mentve és elemezve",tripRunning:"Út elindítva",tripPaused:"Út szüneteltetve"}
 };
+Object.assign(I18N.en,{viewData:"Data",sortGroup:"Group",sortAz:"A–Z",suppOnly:"Supported",searchPh:"Search readings…"});
+Object.assign(I18N.hu,{viewData:"Adatok",sortGroup:"Csoport",sortAz:"A–Z",suppOnly:"Elérhető",searchPh:"Keresés…"});
 let LANG="en";
 let trip={on:false,dist:0,fuel:0,maxSpeed:0,dur:0,last:0};
 function t(k){ return (I18N[LANG]&&I18N[LANG][k]) || I18N.en[k] || k; }
@@ -294,7 +323,8 @@ function refreshDynamic(){
   if($("btnRec")) $("btnRec").textContent = recording? t("recStop"): t("recStart");
   if($("btnTrip")) $("btnTrip").textContent = trip.on? t("tripStop"): t("tripStart");
 }
-function applyI18n(){ document.querySelectorAll("[data-i18n]").forEach(e=>{ const v=t(e.getAttribute("data-i18n")); if(v) e.textContent=v; }); refreshDynamic(); }
+function applyI18n(){ document.querySelectorAll("[data-i18n]").forEach(e=>{ const v=t(e.getAttribute("data-i18n")); if(v) e.textContent=v; });
+  document.querySelectorAll("[data-i18n-ph]").forEach(e=>{ const v=t(e.getAttribute("data-i18n-ph")); if(v) e.setAttribute("placeholder",v); }); refreshDynamic(); }
 function setLang(l){ LANG=l; try{localStorage.setItem("lang",l);}catch(e){} $$("#langSel .btn").forEach(b=>b.classList.toggle("on",b.dataset.lang===l)); applyI18n(); }
 (function initLang(){ let l="en"; try{ l=localStorage.getItem("lang") || ((navigator.language||"").slice(0,2)==="hu"?"hu":"en"); }catch(e){}
   $$("#langSel .btn").forEach(b=>b.onclick=()=>setLang(b.dataset.lang)); setLang(l); })();
@@ -302,8 +332,8 @@ function setLang(l){ LANG=l; try{localStorage.setItem("lang",l);}catch(e){} $$("
 /* dash view: tiles / gauges */
 $$("#viewSel .btn").forEach(b=>b.onclick=()=>{ const v=b.dataset.view;
   $$("#viewSel .btn").forEach(x=>x.classList.toggle("on",x===b));
-  $("viewTiles").classList.toggle("hidden",v!=="tiles"); $("viewGauges").classList.toggle("hidden",v!=="gauges");
-  if(v==="gauges") buildGauges(); });
+  $("viewTiles").classList.toggle("hidden",v!=="tiles"); $("viewGauges").classList.toggle("hidden",v!=="gauges"); $("viewData").classList.toggle("hidden",v!=="data");
+  if(v==="gauges") buildGauges(); if(v==="data") buildData(); });
 
 const GSPEC={rpm:[0,5000],speed:[0,200],coolant:[40,120],map:[0,300],dpf:[0,100],volt:[10,16],throttle:[0,100],load:[0,100],dpfp:[0,50],egt1:[0,800]};
 const GCIRC=2*Math.PI*34;
@@ -343,7 +373,33 @@ $("btnTrip")&&($("btnTrip").onclick=()=>{ trip.on=!trip.on; if(trip.on) trip.las
 $("btnTripReset")&&($("btnTripReset").onclick=()=>{ trip={on:false,dist:0,fuel:0,maxSpeed:0,dur:0,last:0}; updateTripUI(); refreshDynamic(); });
 
 buildDashSel();
-try{ $("verLabel").textContent = (hasBridge()&&AndroidUSB.currentVersion)? (AndroidUSB.currentVersion()||"1.3") : "1.3"; }catch(e){}
+try{ $("verLabel").textContent = (hasBridge()&&AndroidUSB.currentVersion)? (AndroidUSB.currentVersion()||"1.4") : "1.4"; }catch(e){}
+
+/* ---------- v1.4: live data list ---------- */
+let dataSort="group", dataSupp=false, dataQuery="";
+function buildData(){ const host=$("dataList"); if(!host) return;
+  const q=dataQuery.trim().toLowerCase();
+  const list=PARAMS.filter(p=>{ if(dataSupp && supported[p[0]]===false) return false;
+    if(q && !(p[1].toLowerCase().includes(q)||p[2].toLowerCase().includes(q))) return false; return true; });
+  const pinned=new Set(dashKeys());
+  const row=p=>{ const k=p[0], sup=supported[k]!==false, lv=latest[k];
+    return `<div class="drow${sup?'':' off'}"><div class="dl">${p[1]}</div>`+
+      `<div><span class="dv" id="dv-${k}">${lv?fmt(lv.value):'--'}</span><span class="du">${p[4]||''}</span></div>`+
+      `<button class="pin${pinned.has(k)?' on':''}" data-key="${k}">★</button></div>`; };
+  let html="";
+  if(dataSort==="az"){ html=list.slice().sort((a,b)=>a[1].localeCompare(b[1])).map(row).join(""); }
+  else { for(const cat of CATEGORIES){ const inc=list.filter(p=>p[5]===cat); if(!inc.length) continue; html+=`<div class="dgroup">${cat}</div>`+inc.map(row).join(""); } }
+  host.innerHTML=html||`<div class="dempty">—</div>`;
+  host.querySelectorAll(".pin").forEach(b=>b.onclick=()=>togglePin(b.dataset.key,b));
+}
+function updateDataVal(k,val){ const el=document.getElementById("dv-"+k); if(el) el.textContent=fmt(val); }
+function togglePin(k,btn){ let cur; try{cur=JSON.parse(localStorage.getItem("dashKeys")||"null");}catch(e){} if(!Array.isArray(cur)) cur=DEFAULT_TILES.slice();
+  if(cur.includes(k)){ cur=cur.filter(x=>x!==k); btn.classList.remove("on"); } else { cur.push(k); btn.classList.add("on"); }
+  saveDashKeys(cur); buildTiles(); buildDashSel(); }
+$("dataSearch")&&($("dataSearch").oninput=e=>{ dataQuery=e.target.value; buildData(); });
+$("dsGroup")&&($("dsGroup").onclick=()=>{ dataSort="group"; $("dsGroup").classList.add("on"); $("dsAz").classList.remove("on"); buildData(); });
+$("dsAz")&&($("dsAz").onclick=()=>{ dataSort="az"; $("dsAz").classList.add("on"); $("dsGroup").classList.remove("on"); buildData(); });
+$("dsSupp")&&($("dsSupp").onclick=()=>{ dataSupp=!dataSupp; $("dsSupp").classList.toggle("on",dataSupp); buildData(); });
 
 if(!hasBridge()) log("Note: USB only works in the installed app. Use Demo in a browser.");
 else log("Ready. Plug in the interface and tap Test & connect.");

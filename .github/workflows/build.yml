@@ -24,15 +24,15 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
       - name: Name the APK with its version
-        run: cp app/build/outputs/apk/debug/app-debug.apk OpelDiag-v1.3.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk OpelDiag-v1.4.apk
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OpelDiag-v1.3-apk
-          path: OpelDiag-v1.3.apk
-      - name: Publish v1.3 release
+          name: OpelDiag-v1.4-apk
+          path: OpelDiag-v1.4.apk
+      - name: Publish v1.4 release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3
-          name: Opel Diag v1.3
-          files: OpelDiag-v1.3.apk
+          tag_name: v1.4
+          name: Opel Diag v1.4
+          files: OpelDiag-v1.4.apk
