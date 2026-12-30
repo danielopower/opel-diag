@@ -168,7 +168,8 @@ async function startPoll(){ if(polling)return; polling=true; pollLoop(); }
 async function pollLoop(){ while(polling&&DEV){
   const keys=PARAMS.filter(p=>supported[p[0]]!==false).map(p=>p[0]);
   for(const k of keys){ if(!polling)break;
-    try{ const{value}=await DEV.readParam(k); if(value!=null){ latest[k]={value:Math.round(value*10)/10,unit:P[k][4]}; updateTile(k); if(k==="dpf")updateRing(value,latest.regen?latest.regen.value:null);} }catch(e){} }
+    try{ const{value}=await DEV.readParam(k); if(value!=null){ latest[k]={value:Math.round(value*10)/10,unit:P[k][4]}; updateTile(k); updateGauge(k,value); if(k==="dpf")updateRing(value,latest.regen?latest.regen.value:null);} }catch(e){} }
+  tripTick();
   if(recording){ const row={t:(Date.now()-recStart)/1000}; for(const k of recKeys)if(latest[k])row[k]=latest[k].value; hist.push(row); if(hist.length>5000)hist.shift(); drawChart();
     const s=Math.floor(row.t); $("recTime").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`; }
   await sleep(demo?120:30);
@@ -178,7 +179,7 @@ function updateRing(val,regen){ const C=2*Math.PI*86,pct=val==null?0:Math.max(0,
   $("ringFill").style.opacity=val==null?0:1; $("ringFill").style.strokeDashoffset=C*(1-pct/100);
   $("dpfVal").textContent=val==null?"--":Math.round(val);
   let s="—"; if(val!=null)s=val>=90?"Regeneration due soon":val>=45?"Normal — filling":"Clean"; if(regen)s="⚠ Regenerating — keep driving"; $("dpfState").textContent=s; }
-function buildTiles(){ const order=["rpm","speed","load","coolant","intake","map","throttle","volt","regenkm","dpfp","egt1","railp"],host=$("tiles"); host.innerHTML="";
+function buildTiles(){ const order=dashKeys(),host=$("tiles"); host.innerHTML="";
   for(const k of order){ const p=P[k]; if(!p)continue; const d=document.createElement("div"); d.className="tile"+(supported[k]?"":" off"); d.id="tile-"+k;
     d.innerHTML=`<div class="k">${p[1]}</div><div class="v"><span>--</span> <small>${p[4]||""}</small></div>`; host.appendChild(d); } }
 function updateTile(k){ const el=$("tile-"+k); if(!el)return; const g=latest[k],v=el.querySelector(".v span"); if(g){ el.classList.remove("off"); v.textContent=g.value; } else { el.classList.add("off"); v.textContent="--"; } }
@@ -188,9 +189,9 @@ function buildChips(){ const host=$("recChips"); host.innerHTML=""; const def=ne
     c.onclick=()=>{ if(recording)return; c.classList.toggle("on"); }; host.appendChild(c); }); }
 $("btnRec").onclick=()=>{ if(!DEV){toast("Connect first");return;}
   if(!recording){ recKeys=$$("#recChips .chip.on").map(c=>c.dataset.key); if(!recKeys.length){toast("Pick a channel");return;}
-    recording=true; recStart=Date.now(); hist=[]; $("btnRec").textContent="■ Stop"; $("btnRec").classList.remove("primary"); $("btnRec").classList.add("warn"); toast("Recording…"); }
-  else { recording=false; $("btnRec").textContent="● Start"; $("btnRec").classList.add("primary"); $("btnRec").classList.remove("warn");
-    const{findings,report}=analyze(); renderFindings(findings,report); goto("analyse"); toast("Saved & analysed"); } };
+    recording=true; recStart=Date.now(); hist=[]; $("btnRec").textContent=t("recStop"); $("btnRec").classList.remove("primary"); $("btnRec").classList.add("warn"); toast(t("recording")); }
+  else { recording=false; $("btnRec").textContent=t("recStart"); $("btnRec").classList.add("primary"); $("btnRec").classList.remove("warn");
+    const{findings,report}=analyze(); renderFindings(findings,report); $("analysis").classList.remove("hidden"); $("analysis").scrollIntoView({behavior:"smooth"}); toast(t("savedAnalysed")); } };
 const cv=$("chart"),ctx=cv.getContext("2d");
 function drawChart(){ const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight; if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr;} ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
   const pad={l:40,r:10,t:12,b:20},data=hist; if(data.length<2)return; const t0=data[0].t,span=Math.max(1,data[data.length-1].t-t0);
@@ -266,6 +267,83 @@ if(hasBridge()){
   $("setAuto")&&($("setAuto").onchange=()=>{ try{ AndroidUSB.setAutoUpdate($("setAuto").checked); }catch(e){} });
   setTimeout(()=>{ try{ AndroidUSB.checkUpdateAsync(); }catch(e){} }, 1500);
 }
+
+/* ---------- v1.3: language, gauges, custom dashboard, trip ---------- */
+const I18N={
+ en:{navConnect:"Connect",navDash:"Dash",navTrip:"Trip",navRecord:"Record",navFaults:"Faults",navMore:"More",
+  connectTitle:"Connect",stUsb:"Browser can use USB",stOpen:"Interface connected",stResp:"Interface responds",stBus:"Engine computer answers",btnTest:"Test & connect",btnDemo:"Try demo (no interface)",
+  demoBanner:"Demo mode — fake car, for exploring.",viewTiles:"Tiles",viewGauges:"Gauges",dpfSoot:"DPF soot load",
+  tripTitle:"Trip computer",tripStart:"Start trip",tripStop:"Stop trip",tripReset:"Reset",tDist:"Distance",tTime:"Duration",tAvg:"Avg speed",tMax:"Max speed",tFuel:"Fuel used",tCons:"Avg consumption",tripHint:"Distance and fuel are worked out live from the car's speed and fuel-rate while a trip is running.",
+  recTitle:"Recording",channels:"Channels:",analysisTitle:"Analysis",copyClaude:"Copy for Claude",saveCsv:"Save CSV",
+  faultsTitle:"Fault codes",scan:"Scan",clear:"Clear",noScan:"No scan yet.",
+  moreTitle:"Settings",sClear:"Allow clearing fault codes",sClearSub:"The only thing that writes to the car. Always asks first.",sWake:"Keep screen awake",sWakeSub:"Stops the screen sleeping while connected.",sAuto:"Update automatically",sAutoSub:"Install new versions from GitHub when the app opens.",sLang:"Language",sLangSub:"App language.",sColour:"App colour",sColourSub:"Pick the look. Saved on this device.",themeBlueBlack:"Blue-black",themeBlack:"Full black",themeWhite:"White",sDash:"Custom dashboard",sDashSub:"Choose which tiles show on the dashboard.",moreHint:"Read-only except the guarded Clear button — it never writes firmware or codes modules, so it cannot brick the interface.",
+  recStart:"● Start",recStop:"■ Stop",recording:"Recording…",savedAnalysed:"Saved & analysed",tripRunning:"Trip started",tripPaused:"Trip paused"},
+ hu:{navConnect:"Kapcsolat",navDash:"Műszerfal",navTrip:"Út",navRecord:"Rögzítés",navFaults:"Hibák",navMore:"Egyéb",
+  connectTitle:"Csatlakozás",stUsb:"A böngésző használhatja az USB-t",stOpen:"Interfész csatlakoztatva",stResp:"Interfész válaszol",stBus:"A motorvezérlő válaszol",btnTest:"Teszt és csatlakozás",btnDemo:"Demó kipróbálása (interfész nélkül)",
+  demoBanner:"Demó mód — szimulált autó a próbához.",viewTiles:"Csempék",viewGauges:"Órák",dpfSoot:"DPF koromszint",
+  tripTitle:"Út-számítógép",tripStart:"Út indítása",tripStop:"Út leállítása",tripReset:"Nullázás",tDist:"Táv",tTime:"Idő",tAvg:"Átlagsebesség",tMax:"Max sebesség",tFuel:"Felhasznált üzemanyag",tCons:"Átlagfogyasztás",tripHint:"A táv és az üzemanyag élőben számolódik az autó sebességéből és fogyasztásából, amíg az út fut.",
+  recTitle:"Rögzítés",channels:"Csatornák:",analysisTitle:"Elemzés",copyClaude:"Másolás Claude-nak",saveCsv:"CSV mentése",
+  faultsTitle:"Hibakódok",scan:"Keresés",clear:"Törlés",noScan:"Még nincs keresés.",
+  moreTitle:"Beállítások",sClear:"Hibakódok törlésének engedélyezése",sClearSub:"Az egyetlen dolog, ami ír az autóba. Mindig rákérdez.",sWake:"Képernyő ébren tartása",sWakeSub:"Megakadályozza a képernyő elalvását csatlakozáskor.",sAuto:"Automatikus frissítés",sAutoSub:"Új verziók telepítése a GitHubról indításkor.",sLang:"Nyelv",sLangSub:"Alkalmazás nyelve.",sColour:"Alkalmazás színe",sColourSub:"Válassz kinézetet. Elmentve ezen az eszközön.",themeBlueBlack:"Kékes-fekete",themeBlack:"Teljes fekete",themeWhite:"Fehér",sDash:"Egyéni műszerfal",sDashSub:"Válaszd ki, mely csempék jelenjenek meg.",moreHint:"Csak olvasás, kivéve a védett Törlés gombot — soha nem ír firmware-t és nem kódol modulokat, így nem teheti tönkre az interfészt.",
+  recStart:"● Indítás",recStop:"■ Leállítás",recording:"Rögzítés…",savedAnalysed:"Mentve és elemezve",tripRunning:"Út elindítva",tripPaused:"Út szüneteltetve"}
+};
+let LANG="en";
+let trip={on:false,dist:0,fuel:0,maxSpeed:0,dur:0,last:0};
+function t(k){ return (I18N[LANG]&&I18N[LANG][k]) || I18N.en[k] || k; }
+function refreshDynamic(){
+  if($("btnRec")) $("btnRec").textContent = recording? t("recStop"): t("recStart");
+  if($("btnTrip")) $("btnTrip").textContent = trip.on? t("tripStop"): t("tripStart");
+}
+function applyI18n(){ document.querySelectorAll("[data-i18n]").forEach(e=>{ const v=t(e.getAttribute("data-i18n")); if(v) e.textContent=v; }); refreshDynamic(); }
+function setLang(l){ LANG=l; try{localStorage.setItem("lang",l);}catch(e){} $$("#langSel .btn").forEach(b=>b.classList.toggle("on",b.dataset.lang===l)); applyI18n(); }
+(function initLang(){ let l="en"; try{ l=localStorage.getItem("lang") || ((navigator.language||"").slice(0,2)==="hu"?"hu":"en"); }catch(e){}
+  $$("#langSel .btn").forEach(b=>b.onclick=()=>setLang(b.dataset.lang)); setLang(l); })();
+
+/* dash view: tiles / gauges */
+$$("#viewSel .btn").forEach(b=>b.onclick=()=>{ const v=b.dataset.view;
+  $$("#viewSel .btn").forEach(x=>x.classList.toggle("on",x===b));
+  $("viewTiles").classList.toggle("hidden",v!=="tiles"); $("viewGauges").classList.toggle("hidden",v!=="gauges");
+  if(v==="gauges") buildGauges(); });
+
+const GSPEC={rpm:[0,5000],speed:[0,200],coolant:[40,120],map:[0,300],dpf:[0,100],volt:[10,16],throttle:[0,100],load:[0,100],dpfp:[0,50],egt1:[0,800]};
+const GCIRC=2*Math.PI*34;
+function buildGauges(){ const host=$("gauges"); if(!host) return;
+  const keys=Object.keys(GSPEC).filter(k=>supported[k]!==false && P[k]);
+  host.innerHTML=keys.map(k=>`<div class="gauge"><svg width="90" height="90" viewBox="0 0 90 90">
+     <circle cx="45" cy="45" r="34" fill="none" stroke="var(--panel)" stroke-width="8"/>
+     <circle id="gf-${k}" class="gfill" cx="45" cy="45" r="34" fill="none" stroke-width="8" stroke-dasharray="${GCIRC.toFixed(1)}" stroke-dashoffset="${GCIRC.toFixed(1)}"/>
+     </svg><div class="gv"><span id="gv-${k}">--</span> <small>${P[k][4]||""}</small></div><div class="gl">${P[k][1]}</div></div>`).join("");
+  keys.forEach(k=>{ if(latest[k]) updateGauge(k,latest[k].value); }); }
+function updateGauge(k,val){ const f=document.getElementById("gf-"+k), v=document.getElementById("gv-"+k); if(!f||!v) return;
+  const s=GSPEC[k]; if(!s) return; const fr=Math.max(0,Math.min(1,(val-s[0])/(s[1]-s[0])));
+  f.style.strokeDashoffset=GCIRC*(1-fr); v.textContent=(Math.abs(val)>=100?Math.round(val):Math.round(val*10)/10); }
+
+/* custom dashboard */
+const DEFAULT_TILES=["rpm","speed","load","coolant","intake","map","throttle","volt","regenkm","dpfp","egt1","railp"];
+function dashKeys(){ let a; try{ a=JSON.parse(localStorage.getItem("dashKeys")||"null"); }catch(e){}
+  if(!Array.isArray(a)||!a.length) a=DEFAULT_TILES.slice();
+  return a.filter(k=>P[k] && supported[k]!==false); }
+function saveDashKeys(a){ try{ localStorage.setItem("dashKeys",JSON.stringify(a)); }catch(e){} }
+function buildDashSel(){ const host=$("dashSel"); if(!host) return;
+  let cur; try{ cur=JSON.parse(localStorage.getItem("dashKeys")||"null"); }catch(e){} if(!Array.isArray(cur)) cur=DEFAULT_TILES.slice();
+  const cand=PARAMS.map(p=>p[0]).filter(k=>k!=="dpf_alt");
+  host.innerHTML=cand.map(k=>`<span class="chip${cur.includes(k)?' on':''}" data-key="${k}">${P[k][1]}</span>`).join("");
+  host.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{ c.classList.toggle("on");
+    const sel=[...host.querySelectorAll(".chip.on")].map(x=>x.dataset.key); saveDashKeys(sel); buildTiles(); }); }
+
+/* trip computer */
+function tripTick(){ if(!trip.on) return; const now=Date.now(); let dt=(now-trip.last)/1000; trip.last=now; if(dt<0||dt>5) dt=0;
+  const sp=latest.speed?latest.speed.value:0, fr=latest.fuelrate?latest.fuelrate.value:0;
+  trip.dist+=sp*dt/3600; trip.fuel+=fr*dt/3600; trip.dur+=dt; if(sp>trip.maxSpeed) trip.maxSpeed=sp; updateTripUI(); }
+function updateTripUI(){ if(!$("tDist")) return; const s=Math.floor(trip.dur);
+  $("tDist").textContent=trip.dist.toFixed(1); $("tTime").textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+  $("tAvg").textContent=trip.dur>2?Math.round(trip.dist/(trip.dur/3600)):0; $("tMax").textContent=Math.round(trip.maxSpeed);
+  $("tFuel").textContent=trip.fuel.toFixed(2); $("tCons").textContent=trip.dist>0.1?(trip.fuel/trip.dist*100).toFixed(1):"0.0"; }
+$("btnTrip")&&($("btnTrip").onclick=()=>{ trip.on=!trip.on; if(trip.on) trip.last=Date.now(); refreshDynamic(); toast(trip.on?t("tripRunning"):t("tripPaused")); });
+$("btnTripReset")&&($("btnTripReset").onclick=()=>{ trip={on:false,dist:0,fuel:0,maxSpeed:0,dur:0,last:0}; updateTripUI(); refreshDynamic(); });
+
+buildDashSel();
+try{ $("verLabel").textContent = (hasBridge()&&AndroidUSB.currentVersion)? (AndroidUSB.currentVersion()||"1.3") : "1.3"; }catch(e){}
 
 if(!hasBridge()) log("Note: USB only works in the installed app. Use Demo in a browser.");
 else log("Ready. Plug in the interface and tap Test & connect.");

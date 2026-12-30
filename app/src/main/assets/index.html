@@ -122,11 +122,21 @@ nav a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9}
 html[data-theme="black"]{--bg:#000;--bg2:#070707;--panel:#0d0d0d;--panel2:#151515;--raised:#1e1e1e;--line:#262626;--line2:#343434;--txt:#f2f2f2;--dim:#9aa0a6;--faint:#6b7177;--topbar:#050505;--navbg:rgba(5,5,5,.96)}
 html[data-theme="light"]{--bg:#eef1f5;--bg2:#ffffff;--panel:#ffffff;--panel2:#f1f5f9;--raised:#e6edf4;--line:#dbe3ec;--line2:#c4d0dc;--txt:#0c131b;--dim:#566472;--faint:#8695a3;--cyan2:#0e7d8c;--topbar:#ffffff;--navbg:rgba(255,255,255,.96);--shadow:0 6px 24px rgba(20,40,60,.12)}
 .seg{display:flex;gap:8px}.seg .btn{width:auto;flex:1}.seg .btn.on{background:linear-gradient(180deg,#1d7f8c,#155f69);border-color:#2aa7b8;color:#eafcff}
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(min-width:620px){.gauges{grid-template-columns:repeat(3,1fr)}}
+.gauge{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 8px 6px;text-align:center}
+.gauge svg{transform:rotate(-90deg)} .gauge .gfill{stroke:var(--cyan);stroke-linecap:round;transition:stroke-dashoffset .4s}
+.gauge .gv{font-size:20px;font-weight:700} .gauge .gv small{font-size:11px;color:var(--faint)}
+.gauge .gl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.3px;margin-top:2px}
+.trip{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.trip .tcard{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.trip .tcard .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
+.trip .tcard .v{font-size:26px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums} .trip .tcard .v small{font-size:12px;color:var(--faint);font-weight:500}
 </style>
 </head>
 <body>
   <div class="topbar">
-    <div class="brand"><span class="logo">O</span><div>Opel Diag<small>Astra J · A17DTF · v1.2</small></div></div>
+    <div class="brand"><span class="logo">O</span><div>Opel Diag<small>Astra J · A17DTF · v1.3</small></div></div>
     <span id="led" class="led"><span class="dot"></span><span id="ledtxt">Not connected</span></span>
   </div>
 
@@ -139,17 +149,17 @@ html[data-theme="light"]{--bg:#eef1f5;--bg2:#ffffff;--panel:#ffffff;--panel2:#f1
     <!-- CONNECT -->
     <section id="page-connect" class="page active connect">
       <div class="card">
-        <h2 class="title">Connect</h2>
+        <h2 class="title" data-i18n="connectTitle">Connect</h2>
         <div id="verdict" class="verdict"><span class="ico">○</span><span id="verdictTxt">Plug the interface into the tablet, then tap Test.</span></div>
         <ul class="steps">
-          <li><span id="d-usb" class="dot2">1</span><div><div class="lab">Browser can use USB</div><div id="s-usb" class="sub">waiting</div></div></li>
-          <li><span id="d-open" class="dot2">2</span><div><div class="lab">Interface connected</div><div id="s-open" class="sub">waiting</div></div></li>
-          <li><span id="d-resp" class="dot2">3</span><div><div class="lab">Interface responds</div><div id="s-resp" class="sub">waiting</div></div></li>
-          <li><span id="d-bus" class="dot2">4</span><div><div class="lab">Engine computer answers</div><div id="s-bus" class="sub">needs the car, ignition ON</div></div></li>
+          <li><span id="d-usb" class="dot2">1</span><div><div class="lab" data-i18n="stUsb">Browser can use USB</div><div id="s-usb" class="sub">waiting</div></div></li>
+          <li><span id="d-open" class="dot2">2</span><div><div class="lab" data-i18n="stOpen">Interface connected</div><div id="s-open" class="sub">waiting</div></div></li>
+          <li><span id="d-resp" class="dot2">3</span><div><div class="lab" data-i18n="stResp">Interface responds</div><div id="s-resp" class="sub">waiting</div></div></li>
+          <li><span id="d-bus" class="dot2">4</span><div><div class="lab" data-i18n="stBus">Engine computer answers</div><div id="s-bus" class="sub">needs the car, ignition ON</div></div></li>
         </ul>
-        <div class="row" style="margin-top:14px"><button id="btnTest" class="btn primary">Test & connect</button></div>
+        <div class="row" style="margin-top:14px"><button id="btnTest" class="btn primary" data-i18n="btnTest">Test & connect</button></div>
         <div class="row" style="margin-top:10px">
-          <button id="btnDemo" class="btn ghost sm" style="width:100%">Try demo (no interface)</button>
+          <button id="btnDemo" class="btn ghost sm" style="width:100%" data-i18n="btnDemo">Try demo (no interface)</button>
         </div>
       </div>
       <div class="card"><details><summary style="color:var(--dim);font-size:13px">Log</summary><div id="log" style="margin-top:8px"></div>
@@ -158,84 +168,119 @@ html[data-theme="light"]{--bg:#eef1f5;--bg2:#ffffff;--panel:#ffffff;--panel2:#f1
 
     <!-- DASH -->
     <section id="page-dash" class="page">
-      <div id="demoBanner" class="banner sim hidden">Demo mode — fake car, for exploring.</div>
-      <div class="card" style="padding-top:8px">
-        <div class="ring">
-          <svg width="200" height="200" viewBox="0 0 200 200">
-            <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fd77a"/><stop offset=".65" stop-color="#ffb627"/><stop offset="1" stop-color="#ff5a5a"/></linearGradient></defs>
-            <circle cx="100" cy="100" r="86" fill="none" stroke="#1a232d" stroke-width="15"/>
-            <circle id="ringFill" class="fill" cx="100" cy="100" r="86" fill="none" stroke-width="15" stroke-dasharray="540" stroke-dashoffset="540" style="opacity:0"/>
-          </svg>
-          <div class="center"><div class="val"><span id="dpfVal">--</span><small>%</small></div><div class="cap">DPF soot load</div><div class="state" id="dpfState">—</div></div>
-        </div>
+      <div id="demoBanner" class="banner sim hidden" data-i18n="demoBanner">Demo mode — fake car, for exploring.</div>
+      <div class="seg" id="viewSel" style="margin-bottom:12px">
+        <button class="btn sm on" data-view="tiles" data-i18n="viewTiles">Tiles</button>
+        <button class="btn sm" data-view="gauges" data-i18n="viewGauges">Gauges</button>
       </div>
-      <div class="card"><div class="tiles" id="tiles"></div></div>
+      <div id="viewTiles">
+        <div class="card" style="padding-top:8px">
+          <div class="ring">
+            <svg width="200" height="200" viewBox="0 0 200 200">
+              <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fd77a"/><stop offset=".65" stop-color="#ffb627"/><stop offset="1" stop-color="#ff5a5a"/></linearGradient></defs>
+              <circle cx="100" cy="100" r="86" fill="none" stroke="#1a232d" stroke-width="15"/>
+              <circle id="ringFill" class="fill" cx="100" cy="100" r="86" fill="none" stroke-width="15" stroke-dasharray="540" stroke-dashoffset="540" style="opacity:0"/>
+            </svg>
+            <div class="center"><div class="val"><span id="dpfVal">--</span><small>%</small></div><div class="cap" data-i18n="dpfSoot">DPF soot load</div><div class="state" id="dpfState">—</div></div>
+          </div>
+        </div>
+        <div class="card"><div class="tiles" id="tiles"></div></div>
+      </div>
+      <div id="viewGauges" class="hidden">
+        <div class="card"><div class="gauges" id="gauges"></div></div>
+      </div>
+    </section>
+
+    <!-- TRIP -->
+    <section id="page-trip" class="page">
+      <h2 class="title" data-i18n="tripTitle">Trip computer</h2>
+      <div class="row" style="margin-bottom:14px">
+        <button id="btnTrip" class="btn primary" data-i18n="tripStart">Start trip</button>
+        <button id="btnTripReset" class="btn ghost" data-i18n="tripReset">Reset</button>
+      </div>
+      <div class="trip">
+        <div class="tcard"><div class="k" data-i18n="tDist">Distance</div><div class="v"><span id="tDist">0.0</span> <small>km</small></div></div>
+        <div class="tcard"><div class="k" data-i18n="tTime">Duration</div><div class="v"><span id="tTime">00:00</span></div></div>
+        <div class="tcard"><div class="k" data-i18n="tAvg">Avg speed</div><div class="v"><span id="tAvg">0</span> <small>km/h</small></div></div>
+        <div class="tcard"><div class="k" data-i18n="tMax">Max speed</div><div class="v"><span id="tMax">0</span> <small>km/h</small></div></div>
+        <div class="tcard"><div class="k" data-i18n="tFuel">Fuel used</div><div class="v"><span id="tFuel">0.0</span> <small>L</small></div></div>
+        <div class="tcard"><div class="k" data-i18n="tCons">Avg consumption</div><div class="v"><span id="tCons">0.0</span> <small>L/100km</small></div></div>
+      </div>
+      <div class="hint" data-i18n="tripHint">Distance and fuel are worked out live from the car's speed and fuel-rate while a trip is running.</div>
     </section>
 
     <!-- RECORD -->
     <section id="page-record" class="page">
-      <h2 class="title">Recording</h2>
+      <h2 class="title" data-i18n="recTitle">Recording</h2>
       <div class="row" style="align-items:center;margin-bottom:12px">
         <button id="btnRec" class="btn primary" style="flex:2">● Start</button>
         <span class="rectime" id="recTime" style="flex:1;text-align:center">00:00</span>
       </div>
-      <div style="font-size:12px;color:var(--dim);margin-bottom:6px">Channels:</div>
+      <div style="font-size:12px;color:var(--dim);margin-bottom:6px" data-i18n="channels">Channels:</div>
       <div class="chips" id="recChips"></div>
       <canvas id="chart"></canvas>
+      <div id="analysis" class="hidden" style="margin-top:16px">
+        <h2 class="title" data-i18n="analysisTitle">Analysis</h2>
+        <div id="findings"></div>
+        <div class="row" style="margin-top:12px">
+          <button id="btnReport" class="btn" disabled data-i18n="copyClaude">Copy for Claude</button>
+          <button id="btnCsv" class="btn ghost" disabled data-i18n="saveCsv">Save CSV</button>
+        </div>
+      </div>
     </section>
 
     <!-- FAULTS -->
     <section id="page-faults" class="page">
-      <h2 class="title">Fault codes</h2>
+      <h2 class="title" data-i18n="faultsTitle">Fault codes</h2>
       <div class="row" style="margin-bottom:14px">
-        <button id="btnScan" class="btn primary">Scan</button>
-        <button id="btnClear" class="btn warn">Clear</button>
+        <button id="btnScan" class="btn primary" data-i18n="scan">Scan</button>
+        <button id="btnClear" class="btn warn" data-i18n="clear">Clear</button>
       </div>
-      <div id="dtcList"><div class="empty">No scan yet.</div></div>
+      <div id="dtcList"><div class="empty" data-i18n="noScan">No scan yet.</div></div>
     </section>
 
-    <!-- ANALYSE -->
-    <section id="page-analyse" class="page">
-      <h2 class="title">Analysis</h2>
-      <div class="banner">After a recording, findings show here. Export a summary to paste into a chat with Claude.</div>
-      <div id="findings"><div class="empty">No recording analysed yet.</div></div>
-      <div class="row" style="margin-top:14px">
-        <button id="btnReport" class="btn" disabled>Copy for Claude</button>
-        <button id="btnCsv" class="btn ghost" disabled>Save CSV</button>
-      </div>
-    </section>
-
-    <!-- SETTINGS -->
+    <!-- SETTINGS / MORE -->
     <section id="page-settings" class="page">
-      <h2 class="title">Settings</h2>
+      <h2 class="title" data-i18n="moreTitle">Settings</h2>
       <div class="card">
-        <div class="field"><div class="lab"><b>Allow clearing fault codes</b><span>The only thing that writes to the car. Always asks first.</span></div>
+        <div class="field"><div class="lab"><b data-i18n="sClear">Allow clearing fault codes</b><span data-i18n="sClearSub">The only thing that writes to the car. Always asks first.</span></div>
           <label class="switch"><input type="checkbox" id="setClear" checked><i></i></label></div>
-        <div class="field"><div class="lab"><b>Keep screen awake</b><span>Stops the screen sleeping while connected.</span></div>
+        <div class="field"><div class="lab"><b data-i18n="sWake">Keep screen awake</b><span data-i18n="sWakeSub">Stops the screen sleeping while connected.</span></div>
           <label class="switch"><input type="checkbox" id="setWake" checked><i></i></label></div>
-          <div class="field"><div class="lab"><b>Update automatically</b><span>Install new versions from GitHub when the app opens.</span></div>
-            <label class="switch"><input type="checkbox" id="setAuto"><i></i></label></div>
-          <div class="field" style="flex-direction:column;align-items:stretch;gap:10px">
-            <div class="lab"><b>App colour</b><span>Pick the look. Saved on this device.</span></div>
-            <div class="seg" id="themeSel">
-              <button class="btn sm" data-theme="dark">Blue-black</button>
-              <button class="btn sm" data-theme="black">Full black</button>
-              <button class="btn sm" data-theme="light">White</button>
-            </div>
+        <div class="field"><div class="lab"><b data-i18n="sAuto">Update automatically</b><span data-i18n="sAutoSub">Install new versions from GitHub when the app opens.</span></div>
+          <label class="switch"><input type="checkbox" id="setAuto"><i></i></label></div>
+        <div class="field" style="flex-direction:column;align-items:stretch;gap:10px">
+          <div class="lab"><b data-i18n="sLang">Language</b><span data-i18n="sLangSub">App language.</span></div>
+          <div class="seg" id="langSel">
+            <button class="btn sm" data-lang="en">English</button>
+            <button class="btn sm" data-lang="hu">Magyar</button>
           </div>
+        </div>
+        <div class="field" style="flex-direction:column;align-items:stretch;gap:10px">
+          <div class="lab"><b data-i18n="sColour">App colour</b><span data-i18n="sColourSub">Pick the look. Saved on this device.</span></div>
+          <div class="seg" id="themeSel">
+            <button class="btn sm" data-theme="dark" data-i18n="themeBlueBlack">Blue-black</button>
+            <button class="btn sm" data-theme="black" data-i18n="themeBlack">Full black</button>
+            <button class="btn sm" data-theme="light" data-i18n="themeWhite">White</button>
+          </div>
+        </div>
+        <div class="field" style="flex-direction:column;align-items:stretch;gap:10px">
+          <div class="lab"><b data-i18n="sDash">Custom dashboard</b><span data-i18n="sDashSub">Choose which tiles show on the dashboard.</span></div>
+          <div class="chips" id="dashSel"></div>
+        </div>
       </div>
-      <div class="hint">Open in <b>Chrome</b> and use the ⋮ menu → <b>Add to Home screen</b> to install it like an app.
-      Read-only except the guarded Clear button — it never writes firmware, never codes modules, so it cannot brick the interface.</div>
+      <div class="hint"><span data-i18n="moreHint">Read-only except the guarded Clear button — it never writes firmware or codes modules, so it cannot brick the interface.</span>
+      <br><span style="color:var(--faint)">v<span id="verLabel">1.3</span></span></div>
     </section>
   </main>
 
   <nav id="nav">
-    <a data-page="connect" class="active"><svg viewBox="0 0 24 24"><path d="M6 8V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"/><rect x="4" y="8" width="16" height="12" rx="2"/></svg>Connect</a>
-    <a data-page="dash"><svg viewBox="0 0 24 24"><path d="M3 13a9 9 0 0 1 18 0"/><path d="M12 13l4-3"/></svg>Dash</a>
-    <a data-page="record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Record</a>
-    <a data-page="faults"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>Faults</a>
-    <a data-page="analyse"><svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/></svg>Analyse</a>
-    <a data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M4 12h2M18 12h2M12 4v2M12 18v2"/></svg>More</a>
+    <a data-page="connect" class="active"><svg viewBox="0 0 24 24"><path d="M6 8V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"/><rect x="4" y="8" width="16" height="12" rx="2"/></svg><span data-i18n="navConnect">Connect</span></a>
+    <a data-page="dash"><svg viewBox="0 0 24 24"><path d="M3 13a9 9 0 0 1 18 0"/><path d="M12 13l4-3"/></svg><span data-i18n="navDash">Dash</span></a>
+    <a data-page="trip"><svg viewBox="0 0 24 24"><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M5 17H3V10h12l4 4v3h-2M9 17h6"/></svg><span data-i18n="navTrip">Trip</span></a>
+    <a data-page="record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n="navRecord">Record</span></a>
+    <a data-page="faults"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg><span data-i18n="navFaults">Faults</span></a>
+    <a data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M4 12h2M18 12h2M12 4v2M12 18v2"/></svg><span data-i18n="navMore">More</span></a>
   </nav>
   <div id="toast" class="toast"></div>
 <script src="app.js"></script>
