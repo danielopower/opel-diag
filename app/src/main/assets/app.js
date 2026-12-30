@@ -78,12 +78,13 @@ class OpCom{
       if(p[0]===0x7F) throw new Error("rejected "+hex(payload)); this.keepCan(p); } }
   keepCan(p){ if(p[0]===0x91&&p.length>=6&&u(p,1,4)===REP_ID){ const dlc=Math.min(p[5],8); this.can.push(p.slice(6,6+dlc)); } }
   async nextCan(dl){ while(this.can.length===0){ const p=await this.nextPacket(dl); if(p===null) return null; this.keepCan(p); } return this.can.shift(); }
-  async must(h){ if(await this.cmd(bytesFromHex(h))===null) throw new Error("no answer to "+h); }
+  async must(h){ for(let i=0;i<5;i++){ this.rx.length=0; const r=await this.cmd(bytesFromHex(h),900); if(r!==null) return; await sleep(90); } throw new Error("no answer to "+h); }
   async identify(){ for(let i=0;i<3;i++){ try{
       const id=await this.cmd([0xAB],1000), fw=await this.cmd([0xAA],1000);
       if(id&&fw&&fw.length>=3) return {name:String.fromCharCode(...id.slice(1)).replace(/[^\x20-\x7e]/g,"").trim(), ver:fw[1].toString(16)+"."+fw[2].toString(16).padStart(2,"0")};
     }catch(e){ log("identify retry: "+e.message); } } return null; }
-  async openBus(){ this.can=[]; for(const c of ["ac01","74","730100fb","730230ec","7303","8e02","8402","2022","2023","8e01","8102","8202"]) await this.must(c);
+  async openBus(){ this.can=[]; this.rx.length=0; await sleep(250);   // settle + flush after identify
+    for(const c of ["ac01","74","730100fb","730230ec","7303","8e02","8402","2022","2023","8e01","8102","8202"]) await this.must(c);
     for(let s=1;s<=8;s++){ const id=s<=2?0x7FF:REP_ID; await this.must(hex([0x83,s,id&255,(id>>8)&255,(id>>16)&255,(id>>24)&255])); } await this.must("8201"); }
   async frame(data){ const d=data.slice(0,8); while(d.length<8)d.push(0); await this.cmd([0x90,REQ_ID&255,(REQ_ID>>8)&255,0,0,8,...d],700); }
   async request(req,allowWrite=false){ const svc=req[0];
