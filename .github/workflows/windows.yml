@@ -1,0 +1,31 @@
+name: Build Windows EXE
+on:
+  push:
+    branches: [ main, master ]
+    paths: [ 'windows/**', '.github/workflows/windows.yml' ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+      - name: Build EXE
+        run: pyinstaller --onefile --noconsole --name OpelDiag --icon windows/app_icon.ico --add-data "windows/web;web" windows/opel_diag.py
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpelDiag-exe
+          path: dist/OpelDiag.exe
+      - name: Publish release with EXE
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1
+          name: Opel Diag
+          files: dist/OpelDiag.exe
